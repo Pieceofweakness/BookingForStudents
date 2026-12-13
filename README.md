@@ -37,6 +37,8 @@ https://github.com/Pieceofweakness/BookingForStudents/issues
 
 - [Отчет об использовании ИИ для генерации тестов](docs/module4/ai_usage_and_risks.md)
 
+- [Инструкция по резервному копированию](docs/module5/backup_instruction.md)
+
 ## Разработка и контроль качества
 
 Для поддержания чистоты кода, единого стиля и предотвращения ошибок в проекте настроены автоматические инструменты проверки.
@@ -78,24 +80,3 @@ python -m coverage report -m
 python -m coverage html
 ```
 HTML отчет о покрытии будет доступен в папке `htmlcov/index.html`.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
