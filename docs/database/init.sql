@@ -93,3 +93,35 @@ CREATE INDEX idx_bookings_student ON bookings(student_id);
 CREATE INDEX idx_bookings_slot ON bookings(slot_id);
 CREATE INDEX idx_waitlist_slot ON waitlist(slot_id);
 CREATE INDEX idx_notifications_user ON notifications(user_id);
+
+
+
+-- ============================================================
+-- 8. ДОПОЛНИТЕЛЬНЫЕ ОГРАНИЧЕНИЯ ЦЕЛОСТНОСТИ (Этап 1, ПР №5)
+-- ============================================================
+
+-- 8.1. Онлайн/гибридный слот обязан иметь ссылку на подключение
+-- Правило: ФТ 1.1, 1.3 — если формат online или hybrid, online_url обязателен.
+ALTER TABLE slots ADD CONSTRAINT chk_online_url CHECK (
+    (format = 'offline' AND online_url IS NULL) OR
+    (format IN ('online', 'hybrid') AND online_url IS NOT NULL)
+);
+
+-- 8.2. Повторяющийся слот обязан иметь правило повторения
+-- Правило: ФТ 1.1 — если is_recurring = TRUE, recurrence_rule обязателен.
+ALTER TABLE slots ADD CONSTRAINT chk_recurrence CHECK (
+    (is_recurring = FALSE AND recurrence_rule IS NULL) OR
+    (is_recurring = TRUE AND recurrence_rule IS NOT NULL)
+);
+
+-- 8.3. Защита от двойного бронирования аудитории по времени
+-- Правило: в одной аудитории (location) не могут пересекаться по времени
+-- два активных (draft/published) слота. Требует расширения btree_gist.
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+ALTER TABLE slots ADD CONSTRAINT excl_slot_location_time
+EXCLUDE USING gist (
+    location WITH =,
+    tstzrange(starts_at, ends_at) WITH &&
+)
+WHERE (status IN ('draft', 'published'));
