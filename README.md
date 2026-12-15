@@ -38,6 +38,24 @@ https://github.com/Pieceofweakness/BookingForStudents/issues
 - [Отчет об использовании ИИ для генерации тестов](docs/module4/ai_usage_and_risks.md)
 
 - [Инструкция по резервному копированию](docs/module5/backup_instruction.md)
+- [Проверка воспроизводимости миграций](docs/module5/migration_check.md)
+- [Обоснование индексов](docs/module5/indexes_report.md)
+
+## Миграции PostgreSQL
+
+Для управления схемой используется Django Migrations, настроенный в `settings.py`.
+Конфигурация БД берётся из `.env`; пример находится в `.env.example`.
+
+```powershell
+Copy-Item .env.example .env
+python -m pip install -r requirements-migrations.txt
+docker compose up -d db
+python manage.py migrate
+python manage.py showmigrations booking_db
+```
+
+Файлы миграций находятся в корневом каталоге `migrations/`.
+Схему вручную в pgAdmin или DBeaver не изменять.
 
 ## Разработка и контроль качества
 
