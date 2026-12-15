@@ -40,8 +40,8 @@
   `Authorization: Bearer <token>`;
 - Пагинация: `?page=&limit=`, ответ `{items, page, limit, total}`;
 - Фильтры: query-параметры;
-- Ошибки: RFC 9457 (`docs/api/errors.md`);
-- Перечень ресурсов и операций: `docs/api/resources.md`.
+- Ошибки: RFC 9457 ([`api_errors.md`](../module6/api_errors.md));
+- Перечень ресурсов и операций: [`api_resources.md`](../module6/api_resources.md).
 
 
 ## Последствия

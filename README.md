@@ -57,6 +57,33 @@ python manage.py showmigrations booking_db
 Файлы миграций находятся в корневом каталоге `migrations/`.
 Схему вручную в pgAdmin или DBeaver не изменять.
 
+## API-контракт и mock-сервер
+
+- [OpenAPI 3.0.3](docs/api/openapi.yaml)
+- [Инструкция по API, Swagger UI и Prism](docs/api/README.md)
+- [Журнал изменений контракта](docs/api/changelog.md)
+
+Запустить локальную документацию и Prism mock из корня репозитория:
+
+```powershell
+docker compose -f docker-compose.api.yml up -d
+```
+
+- Swagger UI: <http://localhost:8081>
+- Prism mock API: <http://localhost:4010/api/v1>
+
+Проверить контракт валидатором:
+
+```powershell
+npx.cmd --yes @redocly/cli lint docs/api/openapi.yaml
+```
+
+Остановить API-сервисы:
+
+```powershell
+docker compose -f docker-compose.api.yml down
+```
+
 ## Разработка и контроль качества
 
 Для поддержания чистоты кода, единого стиля и предотвращения ошибок в проекте настроены автоматические инструменты проверки.

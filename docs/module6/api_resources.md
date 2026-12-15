@@ -114,7 +114,8 @@
   `{ "items": [...], "page": 1, "limit": 20, "total": 137 }`.
 - Фильтры — только query-параметры, не сегменты пути.
 - Аутентификация: JWT (`Authorization: Bearer <token>`).
-- Ошибки: RFC 9457, см. `errors.md`.
+- Ошибки: RFC 9457, см. [`api_errors.md`](api_errors.md).
+- OpenAPI-контракт: [`openapi.yaml`](../api/openapi.yaml).
 
 ## 5. Чек-лист соблюдения правил путей
 
