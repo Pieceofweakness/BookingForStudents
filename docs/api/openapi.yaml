@@ -140,7 +140,7 @@ paths:
       tags: [Authentication]
       summary: Завершить текущую сессию
       operationId: logout
-      description: Отзывает текущий JWT (добавляет jti в denylist до истечения срока действия).
+      description: Отзывает текущую JWT-сессию, включая access и refresh токены.
       responses:
         '204':
           description: Сессия завершена; тело ответа отсутствует
@@ -416,7 +416,7 @@ paths:
       tags: [Slots]
       summary: Удалить слот в состоянии draft
       operationId: deleteSlot
-      description: Удаление разрешено только для черновика без записей.
+      description: Удаление разрешено только для черновика без записей и элементов листа ожидания.
       responses:
         '204':
           description: Слот удалён; тело ответа отсутствует
@@ -763,7 +763,7 @@ paths:
       tags: [Waitlist]
       summary: Преобразовать запись очереди в бронирование
       operationId: convertWaitlistEntry
-      description: Системная операция при освобождении места; переход waiting → converted выполняется в транзакции.
+      description: Системная операция под учётной записью admin при освобождении места; переход waiting/notified → converted выполняется в транзакции.
       parameters:
         - $ref: '#/components/parameters/WaitlistId'
       responses:
@@ -782,7 +782,7 @@ paths:
       tags: [Waitlist]
       summary: Завершить срок записи в очереди
       operationId: expireWaitlistEntry
-      description: Системная операция; переход waiting → expired.
+      description: Системная операция под учётной записью admin; переход waiting/notified → expired.
       parameters:
         - $ref: '#/components/parameters/WaitlistId'
       responses:
