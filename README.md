@@ -57,6 +57,50 @@ python manage.py showmigrations booking_db
 Файлы миграций находятся в корневом каталоге `migrations/`.
 Схему вручную в pgAdmin или DBeaver не изменять.
 
+## API-контракт и mock-сервер
+
+- [OpenAPI 3.0.3](docs/api/openapi.yaml)
+- [Инструкция по API, Swagger UI и Prism](docs/api/README.md)
+- [Журнал изменений контракта](docs/api/changelog.md)
+
+Запустить локальную документацию и Prism mock из корня репозитория:
+
+```powershell
+docker compose -f docker-compose.api.yml up -d
+```
+
+- Swagger UI: <http://localhost:8081>
+- Prism mock API: <http://localhost:4010/api/v1>
+
+Проверить контракт валидатором:
+
+```powershell
+npx.cmd --yes @redocly/cli lint docs/api/openapi.yaml
+```
+
+Остановить API-сервисы:
+
+```powershell
+docker compose -f docker-compose.api.yml down
+```
+
+### Backend API (этап 3)
+
+После копирования настроек из `.env.example` задайте в локальном `.env`
+случайный `JWT_SECRET_KEY` длиной не менее 32 байт. Установите зависимости,
+примените миграции и запустите Django:
+
+```powershell
+python -m pip install -r requirements-api.txt
+python manage.py migrate
+python manage.py runserver 8000
+```
+
+Backend API доступен по адресу <http://localhost:8000/api/v1>. Регистрация
+создаёт только студентов; роли преподавателя и администратора назначаются
+уполномоченным администратором базы данных. Заполненный `.env` не добавлять в
+репозиторий.
+
 ## Разработка и контроль качества
 
 Для поддержания чистоты кода, единого стиля и предотвращения ошибок в проекте настроены автоматические инструменты проверки.
