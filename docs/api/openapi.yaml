@@ -1,0 +1,1326 @@
+openapi: 3.0.3
+info:
+  title: BookingForStudents API
+  version: 1.0.0
+  description: |
+    REST API системы записи студентов на мероприятия и консультации преподавателей.
+    Контракт подготовлен по функциональным требованиям проекта и существующей
+    PostgreSQL-схеме (`users`, `slots`, `bookings`, `waitlist`, `notifications`).
+    Время передаётся в ISO 8601 с часовым поясом. Все защищённые операции
+    используют JWT Bearer. Ошибки возвращаются в формате RFC 9457.
+servers:
+  - url: http://{mockHost}:{mockPort}
+    description: Локальный Prism mock server
+    variables:
+      mockHost:
+        default: localhost
+      mockPort:
+        default: '4010'
+  - url: http://{backendHost}:{backendPort}
+    description: Локальный backend (после реализации)
+    variables:
+      backendHost:
+        default: localhost
+      backendPort:
+        default: '8000'
+tags:
+  - name: Authentication
+    description: Регистрация и управление JWT-сессией пользователя.
+  - name: Users
+    description: Профили пользователей и операции их жизненного цикла.
+  - name: Slots
+    description: Расписание преподавателей и переходы состояний слотов.
+  - name: Bookings
+    description: Записи студентов на слоты и отметки посещения.
+  - name: Waitlist
+    description: Очередь ожидания и её системные переходы.
+  - name: Notifications
+    description: История уведомлений, доступная пользователю.
+paths:
+  /api/v1/users:
+    get:
+      tags: [Users]
+      summary: Получить список пользователей
+      operationId: listUsers
+      description: Доступно администраторам; фильтры передаются query-параметрами.
+      parameters:
+        - name: role
+          in: query
+          schema: { $ref: '#/components/schemas/UserRole' }
+        - name: is_active
+          in: query
+          schema: { type: boolean }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница пользователей
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Users]
+      summary: Регистрация студента
+      operationId: createUser
+      security: []
+      description: Создаёт пользователя с ролью student. Пароль никогда не возвращается в ответе.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+            example:
+              email: student@example.com
+              password: StrongPass123
+              full_name: Иван Иванов
+      responses:
+        '201':
+          description: Пользователь создан
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Вход по email и паролю
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            example: { email: student@example.com, password: StrongPass123 }
+      responses:
+        '200':
+          description: Успешная аутентификация
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Обновить пару JWT-токенов
+      operationId: refreshToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: Новая пара access и refresh токенов
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Завершить текущую сессию
+      operationId: logout
+      description: Отзывает текущий JWT (добавляет jti в denylist до истечения срока действия).
+      responses:
+        '204':
+          description: Сессия завершена; тело ответа отсутствует
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/auth/me:
+    get:
+      tags: [Authentication, Users]
+      summary: Получить профиль текущего пользователя
+      operationId: getCurrentUser
+      responses:
+        '200':
+          description: Профиль пользователя
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/users/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [Users]
+      summary: Получить профиль пользователя
+      operationId: getUser
+      description: Пользователь может получить свой профиль; администратор — любой профиль.
+      responses:
+        '200':
+          description: Профиль пользователя
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [Users]
+      summary: Частично изменить профиль
+      operationId: updateUser
+      description: Пользователь изменяет собственный профиль; администратор может изменить любой.
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/UserPatchRequest' }
+      responses:
+        '200':
+          description: Профиль обновлён
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/users/{userId}/deactivate:
+    post:
+      tags: [Users]
+      summary: Деактивировать пользователя
+      operationId: deactivateUser
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      description: Доступно самому пользователю или администратору; физическое удаление не выполняется.
+      responses:
+        '200':
+          description: Пользователь деактивирован
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/users/{userId}/bookings:
+    get:
+      tags: [Users, Bookings]
+      summary: Получить записи пользователя
+      operationId: listUserBookings
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/BookingStatus' }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница записей пользователя
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookingList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/users/{userId}/notifications:
+    get:
+      tags: [Users, Notifications]
+      summary: Получить уведомления пользователя
+      operationId: listUserNotifications
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/NotificationStatus' }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница уведомлений пользователя
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/slots:
+    get:
+      tags: [Slots]
+      summary: Просмотр опубликованных мероприятий
+      operationId: listSlots
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/SlotStatus' }
+        - name: from
+          in: query
+          description: Начало диапазона дат (ISO 8601)
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          description: Конец диапазона дат (ISO 8601)
+          schema: { type: string, format: date-time }
+        - name: format
+          in: query
+          schema: { $ref: '#/components/schemas/SlotFormat' }
+        - name: teacher_id
+          in: query
+          schema: { type: integer, format: int64, minimum: 1 }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница мероприятий
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SlotList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Slots]
+      summary: Создать мероприятие
+      operationId: createSlot
+      description: Только преподаватель или администратор. Создаёт слот в состоянии draft; публикация выполняется отдельной операцией.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SlotCreateRequest' }
+            example:
+              title: Консультация по базам данных
+              description: Подготовка к лабораторной работе
+              starts_at: '2026-12-21T15:00:00Z'
+              ends_at: '2026-12-21T16:00:00Z'
+              location: Аудитория 301
+              format: offline
+              capacity: 10
+      responses:
+        '201':
+          description: Слот создан в состоянии draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Slot' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/slots/{slotId}:
+    parameters:
+      - $ref: '#/components/parameters/SlotId'
+    get:
+      tags: [Slots]
+      summary: Получить мероприятие
+      operationId: getSlot
+      responses:
+        '200':
+          description: Данные мероприятия
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Slot' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Slots]
+      summary: Полностью заменить данные мероприятия
+      operationId: replaceSlot
+      description: Только преподаватель-владелец или администратор. Все изменяемые поля обязательны.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SlotReplaceRequest' }
+      responses:
+        '200':
+          description: Мероприятие заменено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Slot' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [Slots]
+      summary: Частично изменить мероприятие
+      operationId: updateSlot
+      description: Только преподаватель-владелец или администратор. Передаются только изменяемые поля; статус меняется отдельными операциями.
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/SlotPatchRequest' }
+            example: { location: Аудитория 305 }
+      responses:
+        '200':
+          description: Мероприятие обновлено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Slot' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Slots]
+      summary: Удалить слот в состоянии draft
+      operationId: deleteSlot
+      description: Удаление разрешено только для черновика без записей.
+      responses:
+        '204':
+          description: Слот удалён; тело ответа отсутствует
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/slots/{slotId}/publish:
+    post:
+      tags: [Slots]
+      summary: Опубликовать слот
+      operationId: publishSlot
+      description: Переход draft → published; временные пересечения проверяются до публикации.
+      parameters:
+        - $ref: '#/components/parameters/SlotId'
+      responses:
+        '200':
+          description: Слот опубликован
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Slot' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/slots/{slotId}/cancel:
+    post:
+      tags: [Slots]
+      summary: Отменить слот
+      operationId: cancelSlot
+      description: Переход published → cancelled.
+      parameters:
+        - $ref: '#/components/parameters/SlotId'
+      responses:
+        '200':
+          description: Слот отменён
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Slot' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/slots/{slotId}/complete:
+    post:
+      tags: [Slots]
+      summary: Завершить слот
+      operationId: completeSlot
+      description: Переход published → completed; доступно преподавателю-владельцу, администратору или системе.
+      parameters:
+        - $ref: '#/components/parameters/SlotId'
+      responses:
+        '200':
+          description: Слот завершён
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Slot' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/slots/{slotId}/bookings:
+    get:
+      tags: [Slots, Bookings]
+      summary: Список записавшихся на мероприятие
+      operationId: listSlotBookings
+      description: Только преподаватель-владелец мероприятия или администратор.
+      parameters:
+        - $ref: '#/components/parameters/SlotId'
+        - $ref: '#/components/parameters/Page'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/BookingStatus' }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Список активных и исторических записей
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookingList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/bookings:
+    get:
+      tags: [Bookings]
+      summary: Список записей
+      operationId: listMyBookings
+      description: Студент видит свои записи; преподаватель — записи своих слотов; администратор может фильтровать по slot_id и student_id.
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/BookingStatus' }
+        - name: slot_id
+          in: query
+          schema: { type: integer, format: int64, minimum: 1 }
+        - name: student_id
+          in: query
+          schema: { type: integer, format: int64, minimum: 1 }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Записи текущего пользователя
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookingList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Bookings]
+      summary: Записаться на мероприятие
+      operationId: createBooking
+      description: Только студент. При отсутствии мест возвращается 422 slot-full; студент может отдельно встать в лист ожидания. Повторный запрос с тем же Idempotency-Key не создаёт дубликат.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BookingCreateRequest' }
+            example: { slot_id: 12 }
+      responses:
+        '201':
+          description: Запись создана; подтверждение поставлено в очередь уведомлений
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/bookings/{bookingId}:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    get:
+      tags: [Bookings]
+      summary: Получить запись
+      operationId: getBooking
+      description: Студент видит только собственную запись; преподаватель-владелец слота и администратор также имеют доступ.
+      responses:
+        '200':
+          description: Данные записи
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/bookings/{bookingId}/cancel:
+    post:
+      tags: [Bookings]
+      summary: Отменить запись
+      operationId: cancelBooking
+      description: Студент может отменить собственную активную запись; преподаватель и администратор также могут отменить запись. Освобождённое место передаётся очереди ожидания.
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BookingCancelRequest' }
+      responses:
+        '200':
+          description: Запись отменена
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/bookings/{bookingId}/attend:
+    post:
+      tags: [Bookings]
+      summary: Отметить посещение
+      operationId: markBookingAttended
+      description: Переход active → attended; доступно преподавателю-владельцу слота или администратору.
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: Посещение отмечено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/bookings/{bookingId}/notifications:
+    get:
+      tags: [Bookings, Notifications]
+      summary: Получить уведомления по записи
+      operationId: listBookingNotifications
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница уведомлений по записи
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/slots/{slotId}/waitlist:
+    get:
+      tags: [Waitlist]
+      summary: Просмотреть лист ожидания мероприятия
+      operationId: listSlotWaitlist
+      description: Только преподаватель-владелец мероприятия или администратор.
+      parameters:
+        - $ref: '#/components/parameters/SlotId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Очередь в порядке FIFO
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/waitlist:
+    get:
+      tags: [Waitlist]
+      summary: Получить список записей листа ожидания
+      operationId: listWaitlist
+      description: Студент видит свои записи; преподаватель — очереди своих слотов; администратор может фильтровать по slot_id и student_id.
+      parameters:
+        - name: slot_id
+          in: query
+          schema: { type: integer, format: int64, minimum: 1 }
+        - name: student_id
+          in: query
+          schema: { type: integer, format: int64, minimum: 1 }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/WaitlistStatus' }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница элементов листа ожидания
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Waitlist]
+      summary: Встать в лист ожидания
+      operationId: joinWaitlist
+      description: Только студент. Позиция назначается автоматически по FIFO. Повторная заявка на тот же слот не создаёт дубликат.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WaitlistCreateRequest' }
+            example: { slot_id: 12 }
+      responses:
+        '201':
+          description: Студент добавлен в лист ожидания
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/waitlist/{waitlistId}:
+    parameters:
+      - $ref: '#/components/parameters/WaitlistId'
+    get:
+      tags: [Waitlist]
+      summary: Получить запись листа ожидания
+      operationId: getWaitlistEntry
+      responses:
+        '200':
+          description: Элемент листа ожидания
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Waitlist]
+      summary: Выйти из листа ожидания
+      operationId: leaveWaitlist
+      description: Удаление разрешено только для записи в состоянии waiting.
+      responses:
+        '204':
+          description: Элемент удалён; тело ответа отсутствует
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/waitlist/{waitlistId}/convert:
+    post:
+      tags: [Waitlist]
+      summary: Преобразовать запись очереди в бронирование
+      operationId: convertWaitlistEntry
+      description: Системная операция при освобождении места; переход waiting → converted выполняется в транзакции.
+      parameters:
+        - $ref: '#/components/parameters/WaitlistId'
+      responses:
+        '200':
+          description: Создано бронирование, запись очереди преобразована
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/waitlist/{waitlistId}/expire:
+    post:
+      tags: [Waitlist]
+      summary: Завершить срок записи в очереди
+      operationId: expireWaitlistEntry
+      description: Системная операция; переход waiting → expired.
+      parameters:
+        - $ref: '#/components/parameters/WaitlistId'
+      responses:
+        '200':
+          description: Запись очереди завершена
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/notifications:
+    get:
+      tags: [Notifications]
+      summary: Получить уведомления текущего пользователя
+      operationId: listMyNotifications
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/NotificationStatus' }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/NotificationType' }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Уведомления пользователя
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/notifications/{notificationId}:
+    get:
+      tags: [Notifications]
+      summary: Получить уведомление
+      operationId: getNotification
+      parameters:
+        - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Уведомление
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Notification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    SlotId:
+      name: slotId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    BookingId:
+      name: bookingId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    WaitlistId:
+      name: waitlistId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    NotificationId:
+      name: notificationId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Ключ дедупликации повторных POST-запросов; один ключ должен повторно возвращать исходный результат.
+      schema: { type: string, minLength: 8, maxLength: 128 }
+  schemas:
+    Problem:
+      type: object
+      description: Ошибка в формате RFC 9457 (application/problem+json)
+      required: [type, title, status, detail]
+      properties:
+        type: { type: string, format: uri-reference, example: about:blank }
+        title: { type: string, example: Ошибка проверки данных }
+        status: { type: integer, example: 422 }
+        detail: { type: string, example: Поле capacity должно быть больше нуля }
+        instance: { type: string, format: uri-reference, example: /api/v1/slots }
+        errors:
+          type: array
+          description: Дополнительные ошибки отдельных полей
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string, example: capacity }
+              message: { type: string, example: Значение должно быть положительным }
+    UserRole:
+      type: string
+      enum: [student, teacher, admin]
+    SlotFormat:
+      type: string
+      enum: [offline, online, hybrid]
+    SlotStatus:
+      type: string
+      enum: [draft, published, cancelled, completed]
+    BookingStatus:
+      type: string
+      enum: [active, cancelled, attended]
+    WaitlistStatus:
+      type: string
+      enum: [waiting, notified, converted, expired]
+    NotificationType:
+      type: string
+      enum: [booking_confirmed, booking_cancelled, reminder, waitlist_promoted]
+    NotificationStatus:
+      type: string
+      enum: [pending, sent, failed]
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, full_name]
+      properties:
+        email: { type: string, format: email, maxLength: 255 }
+        password: { type: string, minLength: 8, maxLength: 128, writeOnly: true }
+        full_name: { type: string, minLength: 2, maxLength: 255 }
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 255 }
+        password: { type: string, minLength: 1, maxLength: 128, writeOnly: true }
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string, writeOnly: true }
+    User:
+      type: object
+      example:
+        id: 2
+        email: student@example.com
+        full_name: Иван Петров
+        role: student
+        is_active: true
+        created_at: '2026-12-15T10:00:00Z'
+      required: [id, email, full_name, role, is_active, created_at]
+      properties:
+        id: { type: integer, format: int64, example: 42 }
+        email: { type: string, format: email }
+        full_name: { type: string }
+        role: { $ref: '#/components/schemas/UserRole' }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+    UserPatchRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email, maxLength: 255 }
+        full_name: { type: string, minLength: 2, maxLength: 255 }
+    UserList:
+      type: object
+      example:
+        items:
+          - id: 2
+            email: student@example.com
+            full_name: Иван Петров
+            role: student
+            is_active: true
+            created_at: '2026-12-15T10:00:00Z'
+        page: 1
+        limit: 20
+        total: 1
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/User' }
+        page: { type: integer, minimum: 1 }
+        limit: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0 }
+    TokenResponse:
+      type: object
+      example:
+        access_token: mock-access-token
+        refresh_token: mock-refresh-token
+        token_type: Bearer
+        expires_in: 3600
+        user:
+          id: 2
+          email: student@example.com
+          full_name: Иван Петров
+          role: student
+          is_active: true
+          created_at: '2026-12-15T10:00:00Z'
+      required: [access_token, refresh_token, token_type, expires_in, user]
+      properties:
+        access_token: { type: string, description: JWT access token }
+        refresh_token: { type: string, description: JWT refresh token }
+        token_type: { type: string, enum: [Bearer] }
+        expires_in: { type: integer, description: Срок действия токена в секундах, example: 3600 }
+        user: { $ref: '#/components/schemas/User' }
+    SlotCreateRequest:
+      type: object
+      description: ends_at должен быть позже starts_at; для online/hybrid нужен online_url; is_recurring должен соответствовать наличию recurrence_rule. Межполевые правила проверяются и возвращают 422.
+      additionalProperties: false
+      required: [title, starts_at, ends_at, format, capacity]
+      properties:
+        title: { type: string, minLength: 2, maxLength: 255 }
+        description: { type: string, maxLength: 10000, nullable: true }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        location: { type: string, maxLength: 255, nullable: true }
+        format: { $ref: '#/components/schemas/SlotFormat' }
+        online_url: { type: string, format: uri, maxLength: 500, nullable: true }
+        capacity: { type: integer, minimum: 1, maximum: 10000 }
+        is_recurring: { type: boolean, default: false }
+        recurrence_rule: { type: string, maxLength: 255, nullable: true }
+    SlotReplaceRequest:
+      type: object
+      additionalProperties: false
+      required: [title, description, starts_at, ends_at, location, format, online_url, capacity, is_recurring, recurrence_rule]
+      description: Полная замена изменяемых полей слота; teacher_id и status назначаются сервером и отдельными операциями.
+      properties:
+        title: { type: string, minLength: 2, maxLength: 255 }
+        description: { type: string, maxLength: 10000, nullable: true }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        location: { type: string, maxLength: 255, nullable: true }
+        format: { $ref: '#/components/schemas/SlotFormat' }
+        online_url: { type: string, format: uri, maxLength: 500, nullable: true }
+        capacity: { type: integer, minimum: 1, maximum: 10000 }
+        is_recurring: { type: boolean }
+        recurrence_rule: { type: string, maxLength: 255, nullable: true }
+    SlotPatchRequest:
+      type: object
+      description: Межполевые правила времени, формата и повторения такие же, как при создании слота; при нарушении возвращается 422.
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 2, maxLength: 255 }
+        description: { type: string, maxLength: 10000, nullable: true }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        location: { type: string, maxLength: 255, nullable: true }
+        format: { $ref: '#/components/schemas/SlotFormat' }
+        online_url: { type: string, format: uri, maxLength: 500, nullable: true }
+        capacity: { type: integer, minimum: 1, maximum: 10000 }
+        is_recurring: { type: boolean }
+        recurrence_rule: { type: string, maxLength: 255, nullable: true }
+    Slot:
+      type: object
+      example:
+        id: 10
+        teacher_id: 1
+        title: Консультация по базам данных
+        description: Подготовка к лабораторной работе
+        starts_at: '2027-01-15T03:00:00Z'
+        ends_at: '2027-01-15T04:00:00Z'
+        location: Аудитория 301
+        format: offline
+        online_url: null
+        capacity: 5
+        is_recurring: false
+        recurrence_rule: null
+        status: draft
+        occupied: 0
+        available: 5
+        created_at: '2026-12-15T10:00:00Z'
+        updated_at: '2026-12-15T10:00:00Z'
+      required: [id, teacher_id, title, starts_at, ends_at, format, capacity, status, created_at, updated_at, occupied, available]
+      properties:
+        id: { type: integer, format: int64 }
+        teacher_id: { type: integer, format: int64 }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        location: { type: string, nullable: true }
+        format: { $ref: '#/components/schemas/SlotFormat' }
+        online_url: { type: string, format: uri, nullable: true }
+        capacity: { type: integer }
+        is_recurring: { type: boolean }
+        recurrence_rule: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/SlotStatus' }
+        occupied: { type: integer, minimum: 0 }
+        available: { type: integer, minimum: 0 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SlotList:
+      type: object
+      example:
+        items:
+          - id: 10
+            teacher_id: 1
+            title: Консультация по базам данных
+            description: Подготовка к лабораторной работе
+            starts_at: '2027-01-15T03:00:00Z'
+            ends_at: '2027-01-15T04:00:00Z'
+            location: Аудитория 301
+            format: offline
+            online_url: null
+            capacity: 5
+            is_recurring: false
+            recurrence_rule: null
+            status: published
+            occupied: 2
+            available: 3
+            created_at: '2026-12-15T10:00:00Z'
+            updated_at: '2026-12-15T10:00:00Z'
+        page: 1
+        limit: 20
+        total: 1
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Slot' }
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+    BookingCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [slot_id]
+      properties:
+        slot_id: { type: integer, format: int64, minimum: 1 }
+    BookingCancelRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        cancel_reason: { type: string, maxLength: 500, nullable: true }
+    Booking:
+      type: object
+      example:
+        id: 25
+        slot_id: 10
+        student_id: 2
+        status: active
+        created_at: '2026-12-15T10:05:00Z'
+        cancelled_at: null
+        cancel_reason: null
+      required: [id, slot_id, student_id, status, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        slot_id: { type: integer, format: int64 }
+        student_id: { type: integer, format: int64 }
+        status: { $ref: '#/components/schemas/BookingStatus' }
+        created_at: { type: string, format: date-time }
+        cancelled_at: { type: string, format: date-time, nullable: true }
+        cancel_reason: { type: string, nullable: true }
+    BookingList:
+      type: object
+      example:
+        items:
+          - id: 25
+            slot_id: 10
+            student_id: 2
+            status: active
+            created_at: '2026-12-15T10:05:00Z'
+            cancelled_at: null
+            cancel_reason: null
+        page: 1
+        limit: 20
+        total: 1
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Booking' }
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+    WaitlistCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [slot_id]
+      properties:
+        slot_id: { type: integer, format: int64, minimum: 1 }
+    WaitlistEntry:
+      type: object
+      example:
+        id: 3
+        slot_id: 10
+        student_id: 2
+        position: 1
+        status: waiting
+        created_at: '2026-12-15T10:10:00Z'
+        notified_at: null
+      required: [id, slot_id, student_id, position, status, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        slot_id: { type: integer, format: int64 }
+        student_id: { type: integer, format: int64 }
+        position: { type: integer, minimum: 1 }
+        status: { $ref: '#/components/schemas/WaitlistStatus' }
+        created_at: { type: string, format: date-time }
+        notified_at: { type: string, format: date-time, nullable: true }
+    WaitlistList:
+      type: object
+      example:
+        items:
+          - id: 3
+            slot_id: 10
+            student_id: 2
+            position: 1
+            status: waiting
+            created_at: '2026-12-15T10:10:00Z'
+            notified_at: null
+        page: 1
+        limit: 20
+        total: 1
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/WaitlistEntry' }
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+    Notification:
+      type: object
+      example:
+        id: 4
+        user_id: 2
+        booking_id: 25
+        type: booking_confirmed
+        sent_at: null
+        status: pending
+        error_message: null
+      required: [id, user_id, type, status]
+      properties:
+        id: { type: integer, format: int64 }
+        user_id: { type: integer, format: int64 }
+        booking_id: { type: integer, format: int64, nullable: true }
+        type: { $ref: '#/components/schemas/NotificationType' }
+        sent_at: { type: string, format: date-time, nullable: true }
+        status: { $ref: '#/components/schemas/NotificationStatus' }
+        error_message: { type: string, nullable: true }
+    NotificationList:
+      type: object
+      example:
+        items:
+          - id: 4
+            user_id: 2
+            booking_id: 25
+            type: booking_confirmed
+            sent_at: null
+            status: pending
+            error_message: null
+        page: 1
+        limit: 20
+        total: 1
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Notification' }
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+  responses:
+    BadRequest:
+      description: Некорректный синтаксис запроса или JSON
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: about:blank, title: Некорректный запрос, status: 400, detail: Тело запроса содержит некорректный JSON }
+    Unauthorized:
+      description: Отсутствует, истёк или недействителен токен (401)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: about:blank, title: Требуется аутентификация, status: 401, detail: Передайте действительный JWT в заголовке Authorization }
+    Forbidden:
+      description: Пользователь аутентифицирован, но не имеет нужной роли/прав (403)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: about:blank, title: Доступ запрещён, status: 403, detail: Недостаточно прав для выполнения операции }
+    NotFound:
+      description: Ресурс не найден (404)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: about:blank, title: Не найдено, status: 404, detail: Запрошенный ресурс не существует }
+    Conflict:
+      description: Конфликт состояния или бизнес-правил (409), например дубликат записи или недопустимый переход состояния
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: about:blank, title: Конфликт, status: 409, detail: Студент уже записан на это мероприятие или недопустим переход состояния }
+    UnprocessableEntity:
+      description: JSON синтаксически корректен, но не проходит проверку схемы/полей (422)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: about:blank
+            title: Ошибка проверки данных
+            status: 422
+            detail: Поле capacity должно быть положительным
+            errors:
+              - { field: capacity, message: Значение должно быть не меньше 1 }
+    InternalError:
+      description: Непредвиденная ошибка сервера (500), без раскрытия внутреннего стека
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: about:blank, title: Внутренняя ошибка сервера, status: 500, detail: Не удалось обработать запрос }
+security:
+  - BearerAuth: []
