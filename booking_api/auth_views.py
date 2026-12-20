@@ -10,7 +10,6 @@ from booking_api.authentication import create_session, rotate_refresh_token
 from booking_api.db import execute, fetch_one, idempotent_response, validate_serializer
 from booking_api.serializers import LoginSerializer, RefreshSerializer, RegisterSerializer
 
-
 DUMMY_PASSWORD_HASH = make_password("not-a-real-booking-account-password")
 
 

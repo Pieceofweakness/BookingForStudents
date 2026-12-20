@@ -5,7 +5,6 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, AuthenticationFailed, NotAuthenticated
 from rest_framework.response import Response
 
-
 logger = logging.getLogger(__name__)
 
 

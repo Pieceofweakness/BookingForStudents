@@ -1,4 +1,9 @@
-from django.urls import path
+from pathlib import Path
+
+from django.conf import settings
+from django.http import FileResponse
+from django.urls import path, re_path
+from django.views.static import serve
 
 from booking_api.auth_views import current_user, login, logout, refresh
 from booking_api.bookings import (
@@ -18,22 +23,18 @@ from booking_api.slots import (
     slot_waitlist,
     slots_collection,
 )
-from booking_api.users import (
-    UsersCollection,
-    deactivate_user,
-    user_bookings,
-    user_detail,
-    user_notifications,
-)
-from booking_api.waitlist import (
-    convert_waitlist_entry,
-    expire_waitlist_entry,
-    waitlist_collection,
-    waitlist_detail,
-)
+from booking_api.users import UsersCollection, deactivate_user, user_bookings, user_detail, user_notifications
+from booking_api.waitlist import convert_waitlist_entry, expire_waitlist_entry, waitlist_collection, waitlist_detail
+
+
+def login_page(request):
+    file_path = Path(settings.BASE_DIR) / "frontend" / "login-page.html"
+    return FileResponse(open(file_path, "rb"), content_type="text/html")
 
 
 urlpatterns = [
+    path("", login_page, name="login-page"),
+    re_path(r"^frontend/(?P<path>.*)$", serve, {"document_root": settings.BASE_DIR / "frontend"}),
     path("api/v1/users", UsersCollection.as_view(), name="users"),
     path("api/v1/users/<str:userId>", user_detail, name="user-detail"),
     path("api/v1/users/<str:userId>/deactivate", deactivate_user, name="user-deactivate"),

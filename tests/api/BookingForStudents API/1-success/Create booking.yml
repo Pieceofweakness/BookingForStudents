@@ -1,0 +1,32 @@
+info:
+  name: Create booking
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{baseUrl}}/bookings"
+  headers:
+    - name: Idempotency-Key
+      value: bruno-booking-001
+  body:
+    type: json
+    data: |-
+      {
+        "slot_id": {{slotId}}
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setVar("bookingId", res.getBody().id);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
