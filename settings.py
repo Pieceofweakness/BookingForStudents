@@ -1,7 +1,6 @@
 import os
 from pathlib import Path
 
-
 BASE_DIR = Path(__file__).resolve().parent
 
 
@@ -79,3 +78,8 @@ DATABASES = {
         "PORT": os.getenv("POSTGRES_PORT", "5433"),
     }
 }
+
+
+FRONTEND_DIR = BASE_DIR / "frontend"
+
+STATIC_URL = "/static/"

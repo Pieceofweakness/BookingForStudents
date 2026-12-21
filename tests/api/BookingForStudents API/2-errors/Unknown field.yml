@@ -1,0 +1,31 @@
+info:
+  name: Unknown field
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{baseUrl}}/users"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "x@example.test",
+        "password": "Password123",
+        "full_name": "X",
+        "unknown_field": "bad"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "422"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

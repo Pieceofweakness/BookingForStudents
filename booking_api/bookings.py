@@ -9,7 +9,6 @@ from booking_api.exceptions import Conflict, UnprocessableEntity
 from booking_api.serializers import BookingCancelSerializer, BookingCreateSerializer
 from booking_api.slots import require_slot_owner_or_admin
 
-
 BOOKING_COLUMNS = """
     b.id, b.slot_id, b.student_id, b.status, b.created_at, b.cancelled_at, b.cancel_reason
 """
@@ -30,11 +29,7 @@ def _booking_with_access(booking_id):
 
 
 def _require_booking_access(user, booking):
-    if (
-        user.role != "admin"
-        and user.id != booking["student_id"]
-        and user.id != booking["teacher_id"]
-    ):
+    if user.role != "admin" and user.id != booking["student_id"] and user.id != booking["teacher_id"]:
         raise PermissionDenied("Запись доступна только её владельцу, преподавателю слота или администратору.")
 
 
@@ -67,13 +62,7 @@ def bookings_collection(request):
                     )
                     occupied = cursor.fetchone()[0]
                     if occupied >= slot[2]:
-                        raise UnprocessableEntity(
-                            {
-                                "slot_id": [
-                                    "Свободных мест нет; воспользуйтесь листом ожидания."
-                                ]
-                            }
-                        )
+                        raise UnprocessableEntity({"slot_id": ["Свободных мест нет; воспользуйтесь листом ожидания."]})
                     cursor.execute(
                         """
                         INSERT INTO bookings (slot_id, student_id, status)

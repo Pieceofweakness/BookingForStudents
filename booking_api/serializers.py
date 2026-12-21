@@ -8,9 +8,7 @@ class StrictSerializer(serializers.Serializer):
         if isinstance(data, Mapping):
             unknown = set(data) - set(self.fields)
             if unknown:
-                raise serializers.ValidationError(
-                    {field: ["Неизвестное поле."] for field in sorted(unknown)}
-                )
+                raise serializers.ValidationError({field: ["Неизвестное поле."] for field in sorted(unknown)})
         return super().to_internal_value(data)
 
 

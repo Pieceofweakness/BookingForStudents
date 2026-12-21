@@ -1,0 +1,34 @@
+info:
+  name: Student creates slot
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/slots"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Student slot",
+        "starts_at": "2035-06-15T10:00:00Z",
+        "ends_at": "2035-06-15T11:00:00Z",
+        "format": "offline",
+        "capacity": 5
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "403"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

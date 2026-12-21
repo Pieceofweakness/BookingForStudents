@@ -1,19 +1,13 @@
 from django.db import connection, transaction
-from rest_framework.exceptions import ValidationError
 from rest_framework import status
 from rest_framework.decorators import api_view
-from rest_framework.exceptions import NotFound, PermissionDenied
-from rest_framework.response import Response
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.fields import DateTimeField
+from rest_framework.response import Response
 
 from booking_api.db import fetch_one, idempotent_response, paginated, positive_id, validate_serializer
 from booking_api.exceptions import Conflict, UnprocessableEntity
-from booking_api.serializers import (
-    SlotCreateSerializer,
-    SlotPatchSerializer,
-    SlotReplaceSerializer,
-)
-
+from booking_api.serializers import SlotCreateSerializer, SlotPatchSerializer, SlotReplaceSerializer
 
 SLOT_COLUMNS = """
     id, teacher_id, title, description, starts_at, ends_at, location, format,
@@ -203,9 +197,7 @@ def slot_detail(request, slotId):
             values = validate_serializer(SlotReplaceSerializer(data=request.data))
         else:
             current = _slot_input(locked)
-            changes = validate_serializer(
-                SlotPatchSerializer(data=request.data, context={"current": current})
-            )
+            changes = validate_serializer(SlotPatchSerializer(data=request.data, context={"current": current}))
             values = {**current, **changes}
 
         active_count = fetch_one(

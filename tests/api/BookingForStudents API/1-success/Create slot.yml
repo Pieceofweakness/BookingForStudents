@@ -1,0 +1,40 @@
+info:
+  name: Create slot
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/slots"
+  headers:
+    - name: Idempotency-Key
+      value: bruno-slot-001
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Bruno Test Consultation",
+        "description": "Test slot from Bruno",
+        "starts_at": "2035-06-15T10:00:00Z",
+        "ends_at": "2035-06-15T11:00:00Z",
+        "location": "Room 101",
+        "format": "offline",
+        "capacity": 5,
+        "is_recurring": false,
+        "recurrence_rule": null
+      }
+  auth:
+    type: bearer
+    token: "{{teacher_token}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setVar("slotId", res.getBody().id);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

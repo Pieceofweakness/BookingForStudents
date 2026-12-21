@@ -8,11 +8,8 @@ from booking_api.db import fetch_one, idempotent_response, paginated, positive_i
 from booking_api.exceptions import Conflict, UnprocessableEntity
 from booking_api.serializers import WaitlistCreateSerializer
 
-
 WAITLIST_COLUMNS = "id, slot_id, student_id, position, status, created_at, notified_at"
-WAITLIST_COLUMNS_QUALIFIED = (
-    "w.id, w.slot_id, w.student_id, w.position, w.status, w.created_at, w.notified_at"
-)
+WAITLIST_COLUMNS_QUALIFIED = "w.id, w.slot_id, w.student_id, w.position, w.status, w.created_at, w.notified_at"
 
 
 def _waitlist_with_access(waitlist_id):
@@ -30,11 +27,7 @@ def _waitlist_with_access(waitlist_id):
 
 
 def _require_waitlist_access(user, entry):
-    if (
-        user.role != "admin"
-        and user.id != entry["student_id"]
-        and user.id != entry["teacher_id"]
-    ):
+    if user.role != "admin" and user.id != entry["student_id"] and user.id != entry["teacher_id"]:
         raise PermissionDenied("Запись доступна только студенту, преподавателю слота или администратору.")
 
 
