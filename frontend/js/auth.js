@@ -50,7 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const email = emailInput.value.trim();
             const password = passwordInput.value;
-            
+
 
             let valid = true;
 
@@ -78,27 +78,44 @@ document.addEventListener('DOMContentLoaded', () => {
             submitBtn.textContent = 'Signing in...';
 
             try {
-                await fakeAuthRequest({ email, password });
-                showToast(`Добро пожаловать!`, 'success');
-                // window.location.href = role === 'teacher' ? '/teacher/dashboard' : '/student/schedule';
-            } catch (err) {
-                showToast(err.message || 'Неверный логин или пароль', 'error');
-            } finally {
-                submitBtn.disabled = false;
-                submitBtn.textContent = 'Sign In';
-            }
+                const response = await fetch('http://localhost:8000/api/v1/auth/login', {
+                    method: 'POST',
+                        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        // backend вернул RFC 9457 Problem Details
+        throw new Error(data.detail || 'Неверный логин или пароль');
+    }
+
+    // сохраняем токены
+    localStorage.setItem('access_token', data.access_token);
+    localStorage.setItem('refresh_token', data.refresh_token);
+    localStorage.setItem('user', JSON.stringify(data.user));
+
+    showToast('Добро пожаловать!', 'success');
+
+    // редирект в зависимости от роли
+    const role = data.user.role;
+    if (role === 'teacher') {
+        window.location.href = '/teacher/dashboard.html';
+    } else if (role === 'admin') {
+        window.location.href = '/admin/dashboard.html';
+    } else {
+        window.location.href = '/student/schedule.html';
+    }
+} catch (err) {
+    showToast(err.message || 'Неверный логин или пароль', 'error');
+} finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Войти';
+}
         });
 
-        // Replace with real fetch to your backend
-        function fakeAuthRequest(data) {
-            return new Promise((resolve, reject) => {
-                setTimeout(() => {
-                    if (data.email === 'fail@test.com') {
-                        reject(new Error('Invalid email or password.'));
-                    } else {
-                        resolve({ token: 'demo-token', user: data });
-                    }
-                }, 900);
-            });
-        }
+
     });

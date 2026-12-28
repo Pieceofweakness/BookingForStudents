@@ -12,7 +12,6 @@ from rest_framework.exceptions import AuthenticationFailed
 
 from booking_api.db import fetch_one
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -70,9 +69,7 @@ def create_session(user, cursor=None):
     _secret()
     session_id = uuid.uuid4()
     refresh_jti = uuid.uuid4()
-    refresh_expires = datetime.now(timezone.utc) + timedelta(
-        seconds=settings.JWT_REFRESH_TOKEN_LIFETIME
-    )
+    refresh_expires = datetime.now(timezone.utc) + timedelta(seconds=settings.JWT_REFRESH_TOKEN_LIFETIME)
     if cursor is None:
         with connection.cursor() as session_cursor:
             session_cursor.execute(
@@ -194,9 +191,7 @@ def rotate_refresh_token(token):
             columns = [column[0] for column in cursor.description]
             user = dict(zip(columns, row))
             new_jti = uuid.uuid4()
-            expires_at = datetime.now(timezone.utc) + timedelta(
-                seconds=settings.JWT_REFRESH_TOKEN_LIFETIME
-            )
+            expires_at = datetime.now(timezone.utc) + timedelta(seconds=settings.JWT_REFRESH_TOKEN_LIFETIME)
             cursor.execute(
                 """
                 UPDATE api_sessions

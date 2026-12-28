@@ -1,0 +1,42 @@
+info:
+  name: Register student
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/users"
+  headers:
+    - name: Idempotency-key
+      value: bruno-register-001
+  body:
+    type: json
+    data: |-
+      {
+        "email": "bruno-test-student@example.test",
+        "password": "BrunoTestPass123",
+        "full_name": "Bruno Test Student"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+        test("has user id", function() {
+          expect(res.getBody()).to.have.property("id");
+        });
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

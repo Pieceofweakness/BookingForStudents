@@ -1,0 +1,24 @@
+info:
+  name: Cancel booking
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{baseUrl}}/bookings/{{bookingId}}/cancel"
+  body:
+    type: json
+    data: |-
+      {
+        "cancel_reason": "Bruno test cancel"
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

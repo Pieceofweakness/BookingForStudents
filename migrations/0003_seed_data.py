@@ -1,6 +1,5 @@
 from django.db import migrations
 
-
 SEED_SLOT_TITLE = "Базы данных: консультация"
 SEED_SLOT_START = "2027-01-15 10:00:00+07"
 

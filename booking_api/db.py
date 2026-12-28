@@ -67,9 +67,7 @@ def idempotent_response(request, operation, callback: Callable[[], Response]):
     if key is None:
         return callback()
     if not 8 <= len(key) <= 128:
-        raise UnprocessableEntity(
-            {"Idempotency-Key": ["Ключ должен содержать от 8 до 128 символов."]}
-        )
+        raise UnprocessableEntity({"Idempotency-Key": ["Ключ должен содержать от 8 до 128 символов."]})
 
     actor = getattr(request.user, "id", None)
     actor_scope = str(actor) if actor is not None else "anonymous"
