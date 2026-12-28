@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from booking_api.db import fetch_one, idempotent_response, paginated, positive_id, validate_serializer
 from booking_api.exceptions import Conflict, UnprocessableEntity
 from booking_api.serializers import SlotCreateSerializer, SlotPatchSerializer, SlotReplaceSerializer
+from booking_api.webhooks import send_webhook
 
 SLOT_COLUMNS = """
     id, teacher_id, title, description, starts_at, ends_at, location, format,
@@ -265,6 +266,7 @@ def _transition_slot(request, slotId, from_status, to_status):
                     """,
                     (slot_id,),
                 )
+    send_webhook(f"slot_{to_status}", slot_id, to_status)
     return Response(_slot_details(get_slot(slot_id)))
 
 

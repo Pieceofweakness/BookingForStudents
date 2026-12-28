@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Регистрация</title>
+    <link rel="stylesheet" href="/src/css/auth.css">
+</head>
+<body>
+    <div class="toast" id="toast" role="alert" aria-live="polite"></div>
+
+    <main class="auth-card" role="main">
+        <div class="brand">
+            <h1>Запись на мероприятия</h1>
+        </div>
+
+        <form id="registerForm" novalidate>
+            <div class="field">
+                <label for="full_name">ФИО</label>
+                <input type="text" id="full_name" name="full_name" required minlength="2" />
+            </div>
+            <div class="field">
+                <label for="email">Электронная почта</label>
+                <input type="email" id="email" name="email" required />
+            </div>
+            <div class="field">
+                <label for="password">Пароль</label>
+                <input type="password" id="password" name="password" required minlength="8" />
+            </div>
+            <button type="submit" class="btn-primary" id="submitBtn">Зарегистрироваться</button>
+        </form>
+
+        <div class="divider">или</div>
+
+        <p class="alt-auth">
+            Уже есть аккаунт? <a href="/src/login-page.html">Войти</a>
+        </p>
+    </main>
+
+    <script src="/src/js/api.js"></script>
+    <script src="/src/js/ui.js"></script>
+    <script src="/src/js/register.js"></script>
+</body>
+</html>

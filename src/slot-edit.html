@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <title>Создать мероприятие</title>
+    <link rel="stylesheet" href="css/auth.css" />
+</head>
+<body>
+<div class="auth-card" style="max-width: 720px;">
+    <div class="brand"><h1>Создать мероприятие</h1></div>
+    <form id="slotForm">
+        <div class="field"><label>Тема</label><input name="title" required minlength="2" /></div>
+        <div class="field"><label>Описание</label><input name="description" /></div>
+        <div class="field"><label>Начало (ISO)</label><input name="starts_at" type="datetime-local" required /></div>
+        <div class="field"><label>Конец (ISO)</label><input name="ends_at" type="datetime-local" required /></div>
+        <div class="field"><label>Место</label><input name="location" /></div>
+        <div class="field">
+            <label>Формат</label>
+            <select name="format">
+                <option value="offline">Офлайн</option>
+                <option value="online">Онлайн</option>
+                <option value="hybrid">Гибрид</option>
+            </select>
+        </div>
+        <div class="field"><label>Онлайн-ссылка</label><input name="online_url" /></div>
+        <div class="field"><label>Вместимость</label><input name="capacity" type="number" min="1" value="10" required /></div>
+        <button type="submit" class="btn-primary">Сохранить черновик</button>
+    </form>
+    <div class="divider">назад</div>
+    <p class="alt-auth"><a href="teacher-slots.html">К моим мероприятиям</a></p>
+</div>
+<div class="toast" id="toast"></div>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/slot-edit.js"></script>
+</body>
+</html>
