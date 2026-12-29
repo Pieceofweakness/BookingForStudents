@@ -197,7 +197,7 @@ WHERE slot_id = $1 AND student_id = $2 AND status = 'waiting';
 
 
 -- # 5. УВЕДОМЛЕНИЯ (NOTIFICATIONS)
- 
+
 -- 5.1 Записать уведомление в историю (перед отправкой)
 INSERT INTO notifications (user_id, booking_id, type, status)
 VALUES ($1, $2, $3, 'pending')
@@ -220,7 +220,7 @@ WHERE user_id = $1
 ORDER BY sent_at DESC NULLS LAST;
 
 
--- # 6. СЛОЖНЫЕ / АНАЛИТИЧЕСКИЕ ЗАПРОСЫ 
+-- # 6. СЛОЖНЫЕ / АНАЛИТИЧЕСКИЕ ЗАПРОСЫ
 
 -- 6.1 Топ-5 популярных слотов (по числу записей)
 SELECT
