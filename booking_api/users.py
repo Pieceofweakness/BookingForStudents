@@ -1,9 +1,9 @@
 from django.db import connection, transaction
-from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.views import APIView
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from booking_api.auth_views import register_user, user_representation
 from booking_api.db import fetch_one, paginated, positive_id, validate_serializer
@@ -31,7 +31,7 @@ class UsersCollection(APIView):
         return super().get_authenticators()
 
     def get_permissions(self):
-        if self.request.method == "POST":
+        if self.request.method in ("POST", "OPTIONS"):
             return [AllowAny()]
         return [IsAuthenticated()]
 

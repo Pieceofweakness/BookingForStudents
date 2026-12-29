@@ -8,6 +8,7 @@ from booking_api.db import fetch_one, idempotent_response, paginated, positive_i
 from booking_api.exceptions import Conflict, UnprocessableEntity
 from booking_api.serializers import BookingCancelSerializer, BookingCreateSerializer
 from booking_api.slots import require_slot_owner_or_admin
+from booking_api.webhooks import send_webhook
 
 BOOKING_COLUMNS = """
     b.id, b.slot_id, b.student_id, b.status, b.created_at, b.cancelled_at, b.cancel_reason
@@ -79,6 +80,7 @@ def bookings_collection(request):
                         """,
                         (request.user.id, row["id"]),
                     )
+            send_webhook("booking_created", row["id"], "active")
             return Response(row, status=status.HTTP_201_CREATED)
 
         return idempotent_response(request, "createBooking", create_booking)
@@ -191,6 +193,7 @@ def cancel_booking(request, bookingId):
                     """,
                     (student_id,),
                 )
+    send_webhook("booking_cancelled", booking_id, "cancelled")
     return Response(updated)
 
 

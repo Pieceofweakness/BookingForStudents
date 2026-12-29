@@ -1,7 +1,5 @@
-from pathlib import Path
-
 from django.conf import settings
-from django.http import FileResponse
+from django.shortcuts import redirect
 from django.urls import path, re_path
 from django.views.static import serve
 
@@ -28,12 +26,13 @@ from booking_api.waitlist import convert_waitlist_entry, expire_waitlist_entry, 
 
 
 def login_page(request):
-    file_path = Path(settings.BASE_DIR) / "frontend" / "login-page.html"
-    return FileResponse(open(file_path, "rb"), content_type="text/html")
+    """Редирект с корня на страницу входа в src/."""
+    return redirect("/src/login-page.html")
 
 
 urlpatterns = [
     path("", login_page, name="login-page"),
+    re_path(r"^src/(?P<path>.*)$", serve, {"document_root": settings.BASE_DIR / "src"}),
     re_path(r"^frontend/(?P<path>.*)$", serve, {"document_root": settings.BASE_DIR / "frontend"}),
     path("api/v1/users", UsersCollection.as_view(), name="users"),
     path("api/v1/users/<str:userId>", user_detail, name="user-detail"),

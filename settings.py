@@ -83,3 +83,5 @@ DATABASES = {
 FRONTEND_DIR = BASE_DIR / "frontend"
 
 STATIC_URL = "/static/"
+
+WEBHOOK_URL = os.getenv("WEBHOOK_URL", "")

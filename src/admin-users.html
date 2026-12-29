@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <title>Пользователи</title>
+    <link rel="stylesheet" href="css/auth.css" />
+</head>
+<body>
+<div class="auth-card" style="max-width: 960px;">
+    <div class="brand"><h1>Управление пользователями</h1></div>
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+        <select id="roleFilter">
+            <option value="">Все роли</option>
+            <option value="student">Студенты</option>
+            <option value="teacher">Преподаватели</option>
+            <option value="admin">Администраторы</option>
+        </select>
+        <button class="btn-primary" id="apply" style="width:auto; padding:10px 16px;">Фильтр</button>
+    </div>
+    <div id="users">Загрузка...</div>
+    <div class="divider">назад</div>
+    <p class="alt-auth"><a href="#" id="logoutLink">Выйти</a></p>
+</div>
+<div class="toast" id="toast"></div>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>
