@@ -149,3 +149,12 @@ python -m coverage report -m
 python -m coverage html
 ```
 HTML отчет о покрытии будет доступен в папке `htmlcov/index.html`.
+
+
+## Запуск в Docker
+См. [docs/module8/deployment_instruction.md](docs/module8/deployment_instruction.md).
+Кратко:
+```bash
+cp .env.example .env   # задать JWT_SECRET_KEY
+docker compose up -d --build
+```
