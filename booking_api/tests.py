@@ -1,8 +1,9 @@
+import json
+
 from django.contrib.auth.hashers import make_password
 from django.db import connection
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
-import json
 
 
 @override_settings(JWT_SECRET_KEY="test-secret-key-with-at-least-thirty-two-bytes")
