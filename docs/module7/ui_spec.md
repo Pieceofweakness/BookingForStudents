@@ -41,7 +41,7 @@
 |---|---|---|---|
 | E01 | Регистрация и вход | Гость; S1 | `createUser` — `POST /users`; `login` — `POST /auth/login` |
 | E02 | Главное расписание | Студент; S2 | `listSlots` — `GET /slots` |
-| E03 | Карточка мероприятия | Студент/преподаватель; S2–S3, S7 | `getSlot` — `GET /slots/{slotId}` |
+| E03 | Карточка мероприятия | Студент/преподаватель; S2–S3, S7 | `getSlot` — `GET /slots/{slotId}`; `createBooking` — `POST /bookings` |
 | E04 | Мои записи | Студент; S5 | `listMyBookings` — `GET /bookings`; `getBooking` — `GET /bookings/{bookingId}`; `cancelBooking` — `POST /bookings/{bookingId}/cancel` |
 | E05 | Лист ожидания студента | Студент; S4–S6 | `listWaitlist` — `GET /waitlist`; `getWaitlistEntry` — `GET /waitlist/{waitlistId}`; `joinWaitlist` — `POST /waitlist`; `leaveWaitlist` — `DELETE /waitlist/{waitlistId}` |
 | E06 | Центр уведомлений | Студент/преподаватель; S6 | `listMyNotifications` — `GET /notifications`; `getNotification` — `GET /notifications/{notificationId}` |
@@ -78,7 +78,7 @@
 
 **Обоснование:** здесь пользователь изучает один объект и принимает решение, поэтому используется карточка/детальное представление, а не таблица. Не показывать действие, которое заведомо недоступно по статусу или роли. Результат действия сопровождается подтверждением.
 
-**API:** `getSlot`. Создание бронирования и вступление в очередь выполняются на E04/E05 соответственно, чтобы не смешивать просмотр мероприятия с управлением личными записями.
+**API:** `getSlot`, `createBooking`. Запись запускается из карточки и отправляет `slot_id`; после успешного ответа пользователь видит подтверждение и может открыть запись на E04. Если мест нет, карточка предлагает отдельно перейти к вступлению в очередь через `joinWaitlist` на E05.
 
 ### E04. Мои записи
 

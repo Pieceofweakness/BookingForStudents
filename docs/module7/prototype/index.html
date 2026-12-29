@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b5d62">
+    <title>BookingForStudents — интерактивный прототип</title>
+    <link rel="stylesheet" href="./prototype.css">
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="#schedule" aria-label="BookingForStudents — к расписанию">
+            <span class="brand-mark" aria-hidden="true">B</span>
+            <span>Booking<span class="brand-light">ForStudents</span></span>
+        </a>
+        <div class="profile">
+            <span class="profile-name">Анна Петрова</span>
+            <span class="role-tag">Демо-режим</span>
+        </div>
+    </header>
+
+    <nav class="main-nav" aria-label="Основная навигация">
+        <button class="nav-link" type="button" data-view="schedule" aria-current="page">Расписание</button>
+        <button class="nav-link" type="button" data-view="bookings">Мои записи</button>
+        <button class="nav-link" type="button" data-view="waitlist">Лист ожидания</button>
+        <button class="nav-link" type="button" data-view="teacher-slots">Кабинет преподавателя</button>
+    </nav>
+
+    <main class="page">
+        <div class="prototype-note">
+            <strong>Интерактивный прототип</strong>
+            <span>Действия имитируются в браузере и не отправляют запросы в API.</span>
+        </div>
+
+        <section class="screen" data-screen="schedule">
+            <div class="page-heading">
+                <div>
+                    <p class="eyebrow">Студент</p>
+                    <h1>Расписание мероприятий</h1>
+                    <p class="muted">Найдите мероприятие и откройте карточку, чтобы записаться.</p>
+                </div>
+            </div>
+
+            <form class="filter-panel" id="slotFilters">
+                <label>
+                    Дата и время от
+                    <input type="datetime-local" name="from">
+                </label>
+                <label>
+                    Дата и время до
+                    <input type="datetime-local" name="to">
+                </label>
+                <label>
+                    Формат
+                    <select name="format">
+                        <option value="">Любой формат</option>
+                        <option value="offline">Очно</option>
+                        <option value="online">Онлайн</option>
+                        <option value="hybrid">Гибрид</option>
+                    </select>
+                </label>
+                <button class="button button-secondary filter-submit" type="submit">Применить фильтры</button>
+            </form>
+            <p class="api-hint"><code>GET /api/v1/slots</code> · <code>status=published</code>, <code>from</code>, <code>to</code>, <code>format</code></p>
+
+            <div class="list-heading">
+                <h2>Ближайшие мероприятия</h2>
+                <span id="slotCount" class="muted"></span>
+            </div>
+            <div id="slotList" class="card-grid" aria-live="polite"></div>
+            <p id="emptySlots" class="empty-state" hidden>По выбранным фильтрам мероприятий нет. Измените даты или формат.</p>
+        </section>
+
+        <section class="screen" data-screen="detail" hidden>
+            <button class="back-link" type="button" data-view="schedule">← К расписанию</button>
+            <div id="slotDetail"></div>
+        </section>
+
+        <section class="screen" data-screen="bookings" hidden>
+            <div class="page-heading">
+                <div>
+                    <p class="eyebrow">Студент</p>
+                    <h1>Мои записи</h1>
+                    <p class="muted">Управляйте текущими и прошедшими записями.</p>
+                </div>
+            </div>
+            <p class="api-hint"><code>GET /api/v1/bookings?status=active</code> · отмена: <code>POST /api/v1/bookings/{bookingId}/cancel</code></p>
+            <div id="bookingList" class="stack-list"></div>
+            <p id="emptyBookings" class="empty-state" hidden>Пока нет записей. Выберите мероприятие в расписании.</p>
+        </section>
+
+        <section class="screen" data-screen="waitlist" hidden>
+            <div class="page-heading">
+                <div>
+                    <p class="eyebrow">Студент</p>
+                    <h1>Лист ожидания</h1>
+                    <p class="muted">Очередь формируется автоматически по времени подачи заявки.</p>
+                </div>
+            </div>
+            <p class="api-hint"><code>GET /api/v1/waitlist</code> · вступить: <code>POST /api/v1/waitlist</code></p>
+            <div id="waitlistList" class="stack-list"></div>
+            <p id="emptyWaitlist" class="empty-state" hidden>Вы пока не ожидаете место ни на одном мероприятии.</p>
+        </section>
+
+        <section class="screen" data-screen="teacher-slots" hidden>
+            <div class="page-heading">
+                <div>
+                    <p class="eyebrow">Преподаватель</p>
+                    <h1>Мои мероприятия</h1>
+                    <p class="muted">Создайте черновик, затем опубликуйте его в расписании.</p>
+                </div>
+                <button class="button button-primary" type="button" data-view="slot-form">Создать мероприятие</button>
+            </div>
+            <p class="api-hint"><code>GET /api/v1/slots?teacher_id=1</code> · создание: <code>POST /api/v1/slots</code> · публикация: <code>POST /api/v1/slots/{slotId}/publish</code></p>
+            <div id="teacherSlotList" class="stack-list"></div>
+        </section>
+
+        <section class="screen" data-screen="slot-form" hidden>
+            <button class="back-link" type="button" data-view="teacher-slots">← К моим мероприятиям</button>
+            <div class="form-card">
+                <p class="eyebrow">Преподаватель</p>
+                <h1>Новое мероприятие</h1>
+                <p class="muted form-intro">После сохранения появится черновик. Публикация — отдельным действием.</p>
+                <p class="api-hint"><code>POST /api/v1/slots</code> · схема <code>SlotCreateRequest</code></p>
+                <form id="slotForm" novalidate>
+                    <div id="slotFormError" class="form-error" role="alert" tabindex="-1" hidden></div>
+                    <div class="form-grid">
+                        <label class="field field-wide" for="slotTitle">
+                            Тема <span class="required-mark">обязательно</span>
+                            <input id="slotTitle" name="title" type="text" minlength="2" maxlength="255" required autocomplete="off">
+                            <span class="field-error" data-error-for="title"></span>
+                        </label>
+                        <label class="field field-wide" for="slotDescription">
+                            Описание
+                            <textarea id="slotDescription" name="description" maxlength="10000" rows="3"></textarea>
+                            <span class="field-error" data-error-for="description"></span>
+                        </label>
+                        <label class="field" for="slotStartsAt">
+                            Начало <span class="required-mark">обязательно</span>
+                            <input id="slotStartsAt" name="starts_at" type="datetime-local" required>
+                            <span class="field-error" data-error-for="starts_at"></span>
+                        </label>
+                        <label class="field" for="slotEndsAt">
+                            Окончание <span class="required-mark">обязательно</span>
+                            <input id="slotEndsAt" name="ends_at" type="datetime-local" required>
+                            <span class="field-error" data-error-for="ends_at"></span>
+                        </label>
+                        <label class="field" for="slotFormat">
+                            Формат <span class="required-mark">обязательно</span>
+                            <select id="slotFormat" name="format" required>
+                                <option value="offline">Очно</option>
+                                <option value="online">Онлайн</option>
+                                <option value="hybrid">Гибрид</option>
+                            </select>
+                            <span class="field-error" data-error-for="format"></span>
+                        </label>
+                        <label class="field" for="slotLocation">
+                            Место
+                            <input id="slotLocation" name="location" type="text" maxlength="255">
+                            <span class="field-error" data-error-for="location"></span>
+                        </label>
+                        <label class="field field-wide" for="slotOnlineUrl">
+                            Ссылка для онлайн-подключения
+                            <input id="slotOnlineUrl" name="online_url" type="url" maxlength="500" inputmode="url" placeholder="https://">
+                            <span class="field-help">Нужна для формата «Онлайн» или «Гибрид».</span>
+                            <span class="field-error" data-error-for="online_url"></span>
+                        </label>
+                        <label class="field" for="slotCapacity">
+                            Количество мест <span class="required-mark">обязательно</span>
+                            <input id="slotCapacity" name="capacity" type="number" min="1" max="10000" value="10" required>
+                            <span class="field-error" data-error-for="capacity"></span>
+                        </label>
+                        <label class="field checkbox-field" for="slotRecurring">
+                            <input id="slotRecurring" name="is_recurring" type="checkbox">
+                            Мероприятие повторяется
+                        </label>
+                        <label class="field field-wide" for="slotRecurrenceRule">
+                            Правило повторения
+                            <input id="slotRecurrenceRule" name="recurrence_rule" type="text" maxlength="255" placeholder="Например, каждую неделю">
+                            <span class="field-help">Заполните, если включили повторение.</span>
+                            <span class="field-error" data-error-for="recurrence_rule"></span>
+                        </label>
+                    </div>
+                    <div class="form-actions">
+                        <button class="button button-primary" type="submit">Сохранить черновик</button>
+                        <button class="button button-secondary" type="button" data-view="teacher-slots">Отмена</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <section class="screen" data-screen="participants" hidden>
+            <button class="back-link" type="button" data-view="teacher-slots">← К моим мероприятиям</button>
+            <div class="page-heading">
+                <div>
+                    <p class="eyebrow">Преподаватель</p>
+                    <h1 id="participantsTitle">Участники мероприятия</h1>
+                    <p class="muted">Список записей доступен владельцу мероприятия.</p>
+                </div>
+            </div>
+            <p class="api-hint"><code>GET /api/v1/slots/{slotId}/bookings</code> · посещение: <code>POST /api/v1/bookings/{bookingId}/attend</code></p>
+            <div id="participantsList" class="stack-list"></div>
+        </section>
+
+        <section class="screen" data-screen="teacher-waitlist" hidden>
+            <button class="back-link" type="button" data-view="teacher-slots">← К моим мероприятиям</button>
+            <div class="page-heading">
+                <div>
+                    <p class="eyebrow">Преподаватель</p>
+                    <h1 id="teacherWaitlistTitle">Очередь мероприятия</h1>
+                    <p class="muted">Порядок отображён по позиции FIFO. Перестановка очереди недоступна.</p>
+                </div>
+            </div>
+            <p class="api-hint"><code>GET /api/v1/slots/{slotId}/waitlist</code></p>
+            <div id="teacherWaitlistList" class="stack-list"></div>
+        </section>
+    </main>
+
+    <dialog id="confirmDialog" class="confirm-dialog" aria-labelledby="dialogTitle">
+        <form method="dialog">
+            <h2 id="dialogTitle">Подтвердите действие</h2>
+            <p id="dialogMessage"></p>
+            <div class="dialog-actions">
+                <button class="button button-secondary" value="cancel">Не сейчас</button>
+                <button class="button button-danger" id="dialogConfirm" value="confirm">Подтвердить</button>
+            </div>
+        </form>
+    </dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    <script src="./prototype.js"></script>
+</body>
+</html>
